@@ -1,0 +1,139 @@
+<!-- Firebase SDK -->
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore-compat.js"></script>
+
+<script>
+const firebaseConfig = {
+  apiKey: "AIzaSyAyI_dPIezVqorNB-KkrjpfwDVFUD1P5Lk",
+  authDomain: "abureage-jumpgame.firebaseapp.com",
+  projectId: "abureage-jumpgame",
+  storageBucket: "abureage-jumpgame.firebasestorage.app",
+  messagingSenderId: "367424926809",
+  appId: "1:367424926809:web:38c8da7a0c5bbbd7caad48",
+  measurementId: "G-KXV5FHV57Q"
+};
+
+// Firebase 初期化
+firebase.initializeApp(firebaseConfig);
+const auth = firebase.auth();
+const db = firebase.firestore();
+
+// -------------------- ユーザー管理 --------------------
+let loggedIn = false;
+let username = '';
+let gp = 25;
+let ownedSkins = [];
+
+function updateAccountUI() {
+  if(loggedIn){
+    document.getElementById('accountContent').innerHTML = `
+      <p>ユーザー名: ${username}</p>
+      <p>GP: ${gp}</p>
+      <button id="logoutBtn">ログアウト</button>
+    `;
+    document.getElementById('logoutBtn').addEventListener('click', logoutUser);
+  } else {
+    document.getElementById('accountContent').innerHTML = `
+      <input type="text" id="usernameInput" placeholder="ユーザー名">
+      <button id="loginBtn">ログイン</button>
+    `;
+    document.getElementById('loginBtn').addEventListener('click', () => {
+      const name = document.getElementById('usernameInput').value.trim();
+      if(name) loginUser(name);
+    });
+  }
+}
+
+// ログイン
+function loginUser(name){
+  auth.signInAnonymously().then(() => {
+    loggedIn = true;
+    username = name;
+    loadUserData(name);
+    updateAccountUI();
+  }).catch(console.error);
+}
+
+// ログアウト
+function logoutUser(){
+  loggedIn = false;
+  username = '';
+  gp = 0;
+  ownedSkins = [];
+  updateAccountUI();
+  updateAllGP();
+  updateSkinList();
+}
+
+// データ保存
+function saveUserData(){
+  if(!loggedIn) return;
+  db.collection('users').doc(username).set({
+    gp: gp,
+    skins: ownedSkins
+  }).catch(console.error);
+}
+
+// データ読み込み
+function loadUserData(name){
+  db.collection('users').doc(name).get().then(doc=>{
+    if(doc.exists){
+      gp = doc.data().gp || 25;
+      ownedSkins = doc.data().skins || [];
+    } else {
+      gp = 25;
+      ownedSkins = [];
+    }
+    updateAllGP();
+    updateSkinList();
+  }).catch(console.error);
+}
+
+// -------------------- SPA GP表示 --------------------
+function updateAllGP(){
+  document.getElementById('gpDisplay').textContent = gp;
+  document.getElementById('gpDisplayGacha').textContent = gp;
+  if(loggedIn) saveUserData();
+}
+
+// -------------------- スキン管理 --------------------
+function updateSkinList(){
+  const container = document.getElementById('skinCollection');
+  container.innerHTML = ownedSkins.map(s=>`<span style="font-size:32px;margin:4px">${s}</span>`).join('');
+  if(loggedIn) saveUserData();
+}
+
+// -------------------- ガチャ --------------------
+const skins=['🍎','🍌','🍇','🍉','🥝','🍒','🥑'];
+document.getElementById('pullBtn').addEventListener('click', ()=>{
+  if(gp<10) return alert('GPが足りません');
+  gp -= 10;
+  const skin = skins[Math.floor(Math.random()*skins.length)];
+  ownedSkins.push(skin);
+  updateSkinList();
+  updateAllGP();
+  document.getElementById('gachaResult').textContent = `${skin}を入手！`;
+});
+document.getElementById('pull11Btn').addEventListener('click', ()=>{
+  if(gp<100) return alert('GPが足りません');
+  gp -= 100;
+  let res='';
+  for(let i=0;i<11;i++){
+    const skin = skins[Math.floor(Math.random()*skins.length)];
+    ownedSkins.push(skin);
+    res += skin+' ';
+  }
+  updateSkinList();
+  updateAllGP();
+  document.getElementById('gachaResult').textContent = `${res}を入手！`;
+});
+document.getElementById('buyGPBtn').addEventListener('click', ()=>{
+  gp += 50; updateAllGP();
+});
+
+// 初回 UI 更新
+updateAccountUI();
+updateSkinList();
+updateAllGP();
+</script>
